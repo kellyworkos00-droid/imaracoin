@@ -3,9 +3,9 @@ pragma solidity ^0.8.20;
 
 import "@openzeppelin/contracts/token/ERC20/IERC20.sol";
 import "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 import "@openzeppelin/contracts/access/Ownable.sol";
-import "@openzeppelin/contracts/security/Pausable.sol";
+import "@openzeppelin/contracts/utils/Pausable.sol";
 
 /**
  * @title ImaraCoin Staking Contract
@@ -59,7 +59,7 @@ contract ImaraCoinStaking is ReentrancyGuard, Ownable, Pausable {
     event TierUpdated(uint256 tierId, uint256 apy, bool active);
     event RewardPoolFunded(uint256 amount);
 
-    constructor(address _imaraCoin) {
+    constructor(address _imaraCoin) Ownable(msg.sender) {
         require(_imaraCoin != address(0), "Invalid token address");
         imaraCoin = IERC20(_imaraCoin);
 

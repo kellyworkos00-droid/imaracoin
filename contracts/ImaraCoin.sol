@@ -6,8 +6,8 @@ import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Burnable.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Permit.sol";
 import "@openzeppelin/contracts/token/ERC20/extensions/ERC20Votes.sol";
 import "@openzeppelin/contracts/access/AccessControl.sol";
-import "@openzeppelin/contracts/security/Pausable.sol";
-import "@openzeppelin/contracts/security/ReentrancyGuard.sol";
+import "@openzeppelin/contracts/utils/Pausable.sol";
+import "@openzeppelin/contracts/utils/ReentrancyGuard.sol";
 
 /**
  * @title ImaraCoin (IMC)
@@ -221,55 +221,41 @@ contract ImaraCoin is
     }
 
     /**
-     * @notice Override transfer to add anti-whale checks
+     * @notice Override _update to add anti-whale checks and pausability
+     * @dev This replaces the old _beforeTokenTransfer hook in OpenZeppelin 5.x
      */
-    function _beforeTokenTransfer(
-        address from,
-        address to,
-        uint256 amount
-    ) internal override whenNotPaused {
-        super._beforeTokenTransfer(from, to, amount);
-
+    function _update(address from, address to, uint256 value) 
+        internal 
+        override(ERC20, ERC20Votes) 
+        whenNotPaused 
+    {
         // Skip checks for minting/burning
-        if (from == address(0) || to == address(0)) {
-            return;
+        if (from != address(0) && to != address(0)) {
+            // Skip checks for exempt addresses
+            if (!isExemptFromLimits[from] && !isExemptFromLimits[to]) {
+                // Anti-whale: Check max transfer amount
+                require(value <= maxTransferAmount, "Transfer exceeds max limit");
+
+                // Anti-whale: Check max wallet amount
+                require(
+                    balanceOf(to) + value <= maxWalletAmount,
+                    "Recipient would exceed max wallet limit"
+                );
+            }
         }
 
-        // Skip checks for exempt addresses
-        if (isExemptFromLimits[from] || isExemptFromLimits[to]) {
-            return;
-        }
-
-        // Anti-whale: Check max transfer amount
-        require(amount <= maxTransferAmount, "Transfer exceeds max limit");
-
-        // Anti-whale: Check max wallet amount
-        require(
-            balanceOf(to) + amount <= maxWalletAmount,
-            "Recipient would exceed max wallet limit"
-        );
+        super._update(from, to, value);
     }
 
-    // Required overrides for multiple inheritance
-
-    function _afterTokenTransfer(address from, address to, uint256 amount)
-        internal
-        override(ERC20, ERC20Votes)
+    /**
+     * @notice Override nonces for ERC20Permit compatibility
+     */
+    function nonces(address owner) 
+        public 
+        view 
+        override(ERC20Permit, Nonces) 
+        returns (uint256) 
     {
-        super._afterTokenTransfer(from, to, amount);
-    }
-
-    function _mint(address to, uint256 amount)
-        internal
-        override(ERC20, ERC20Votes)
-    {
-        super._mint(to, amount);
-    }
-
-    function _burn(address account, uint256 amount)
-        internal
-        override(ERC20, ERC20Votes)
-    {
-        super._burn(account, amount);
+        return super.nonces(owner);
     }
 }
